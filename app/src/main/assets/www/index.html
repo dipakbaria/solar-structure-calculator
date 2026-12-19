@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Solar Structure Cutting Calculator — Pipe &amp; Angle Design</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f172a'/%3E%3Cpath d='M5 20l22-6v5L5 25z' fill='%233b82f6'/%3E%3Cpath d='M9 24v4M23 20v8' stroke='%23e2e8f0' stroke-width='2.5'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Solar Structure Cutting Calculator</h1>
+        <p>12° GI Pipe Structure • Legs (40×60 mm) • Rafter (14 ft, 40×60 mm) • Purlin (40×40 mm) • Workshop Cut List</p>
+      </div>
+      <div class="header-actions">
+        <button class="btn" id="btnCsv">Export CSV</button>
+        <button class="btn primary" id="btnPrint">Print Cut Sheet</button>
+        <button class="btn" id="btnReset">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-container">
+    <!-- LEFT INPUT SIDEBAR -->
+    <aside class="inputs-col">
+      <!-- 1. LEG INPUTS -->
+      <section class="card">
+        <div class="card-title">
+          <h2>1. Leg Measurement</h2>
+          <span id="legsBadge">4 Legs (2 Front, 2 Back)</span>
+        </div>
+
+        <div class="field-grid">
+          <div class="field full">
+            <label for="legDist">Distance Between Front &amp; Back Leg (D)</label>
+            <div class="input-row">
+              <input id="legDist" type="number" step="0.1" min="1" value="120" />
+              <select id="legDistUnit" class="unit-select">
+                <option value="in" selected>inch</option>
+                <option value="ft">feet</option>
+                <option value="mm">mm</option>
+              </select>
+            </div>
+            <div class="hint">Horizontal distance between leg centerlines (e.g. 120" = 10 ft).</div>
+          </div>
+
+          <div class="field full">
+            <label>Which Leg Height Do You Know?</label>
+            <div class="segmented">
+              <button type="button" class="seg-btn active" data-mode="back">Back Leg (Short)</button>
+              <button type="button" class="seg-btn" data-mode="front">Front Leg (Tall)</button>
+            </div>
+          </div>
+
+          <div class="field full">
+            <label id="knownLegLabel" for="knownLegVal">Back Leg (Short) Height</label>
+            <div class="input-row">
+              <input id="knownLegVal" type="number" step="0.1" min="1" value="24" />
+              <select id="knownLegUnit" class="unit-select">
+                <option value="in" selected>inch</option>
+                <option value="ft">feet</option>
+                <option value="mm">mm</option>
+              </select>
+            </div>
+            <div class="hint">Measured vertically from floor/baseplate to rafter centerline.</div>
+          </div>
+
+          <div class="field">
+            <label for="tiltAngle">Tilt Angle (°)</label>
+            <input id="tiltAngle" type="number" step="0.5" min="1" max="45" value="12" />
+          </div>
+
+          <div class="field">
+            <label for="numLegs">Total Legs (Nos.)</label>
+            <input id="numLegs" type="number" step="2" min="4" max="20" value="4" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. PANEL & GAP SETTINGS -->
+      <section class="card">
+        <div class="card-title">
+          <h2>2. Panel &amp; Gap Settings</h2>
+          <span id="totalPanelsBadge">6 Panels (3×2)</span>
+        </div>
+
+        <div class="field-grid">
+          <div class="field full">
+            <label for="totalPanelsInput">Total Number of Panels</label>
+            <input id="totalPanelsInput" type="number" step="1" min="1" max="100" value="6" />
+            <div class="hint" id="panelGridHint">Auto-sets columns from rows (e.g. 6 panels ÷ 2 rows = 3 per row).</div>
+          </div>
+
+          <div class="field">
+            <label for="panelsPerRow">Panels in 1 Row (Columns)</label>
+            <input id="panelsPerRow" type="number" step="1" min="1" max="25" value="3" />
+          </div>
+          <div class="field">
+            <label for="numRows">No. of Rows (Slope)</label>
+            <input id="numRows" type="number" step="1" min="1" max="6" value="2" />
+          </div>
+
+          <div class="field">
+            <label for="panelW">Panel Width (in)</label>
+            <input id="panelW" type="number" step="0.5" min="10" value="45" />
+          </div>
+          <div class="field">
+            <label for="panelL">Panel Length (in)</label>
+            <input id="panelL" type="number" step="0.5" min="10" value="90" />
+          </div>
+
+          <div class="field">
+            <label for="panelGap">Gap Between Panels (in)</label>
+            <input id="panelGap" type="number" step="0.25" min="0" value="2" />
+          </div>
+          <div class="field">
+            <label for="purlinExt">Purlin End Extra (each, in)</label>
+            <input id="purlinExt" type="number" step="0.25" min="0" value="2" />
+          </div>
+
+          <div class="field">
+            <label for="rowGap">Gap Between 2 Rows (in)</label>
+            <input id="rowGap" type="number" step="0.5" min="0" value="18" />
+          </div>
+          <div class="field">
+            <label for="purlinGap">Purlin C–C Gap / Panel (in)</label>
+            <input id="purlinGap" type="number" step="0.5" min="10" value="55.5" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. GI PIPE SIZES -->
+      <section class="card">
+        <div class="card-title">
+          <h2>3. GI Pipe Sizes (Editable)</h2>
+          <span>Standard Stock: 20 ft</span>
+        </div>
+
+        <!-- Leg Pipe -->
+        <div class="pipe-row">
+          <div class="pipe-row-head">
+            <span>Leg Pipe</span>
+            <span class="pipe-badge leg">Default 40×60 mm</span>
+          </div>
+          <div class="field-grid">
+            <div class="field">
+              <label for="legSize">Size (mm)</label>
+              <select id="legSize">
+                <option value="40x60" selected>40 × 60 mm</option>
+                <option value="60x40">60 × 40 mm</option>
+                <option value="40x40">40 × 40 mm</option>
+                <option value="50x50">50 × 50 mm</option>
+                <option value="60x60">60 × 60 mm</option>
+                <option value="75x75">75 × 75 mm</option>
+                <option value="40x80">40 × 80 mm</option>
+                <option value="custom">Custom...</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="legSlopeFace">Side Along Slope</label>
+              <select id="legSlopeFace">
+                <option value="60" selected>60 mm (Stronger)</option>
+                <option value="40">40 mm (Flat)</option>
+              </select>
+            </div>
+            <div class="field" id="legCustomWWrap" style="display:none;">
+              <label for="legCustomW">Width (mm)</label>
+              <input id="legCustomW" type="number" value="40" min="10" />
+            </div>
+            <div class="field" id="legCustomDWrap" style="display:none;">
+              <label for="legCustomD">Slope Side (mm)</label>
+              <input id="legCustomD" type="number" value="60" min="10" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Rafter Pipe -->
+        <div class="pipe-row">
+          <div class="pipe-row-head">
+            <span>Rafter Pipe</span>
+            <span class="pipe-badge raf">Default 14 ft • 40×60</span>
+          </div>
+          <div class="field-grid">
+            <div class="field">
+              <label for="rafterSize">Size (mm)</label>
+              <select id="rafterSize">
+                <option value="40x60" selected>40 × 60 mm</option>
+                <option value="40x40">40 × 40 mm</option>
+                <option value="50x50">50 × 50 mm</option>
+                <option value="60x60">60 × 60 mm</option>
+                <option value="40x80">40 × 80 mm</option>
+                <option value="50x75">50 × 75 mm</option>
+                <option value="custom">Custom...</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="rafterLen">Length (Each)</label>
+              <div class="input-row">
+                <input id="rafterLen" type="number" step="0.1" min="4" value="14" />
+                <select id="rafterLenUnit" class="unit-select" style="width:68px;">
+                  <option value="ft" selected>ft</option>
+                  <option value="in">in</option>
+                  <option value="mm">mm</option>
+                </select>
+              </div>
+            </div>
+            <div class="field full" id="rafterCustomWrap" style="display:none;">
+              <label for="rafterCustomText">Custom Rafter Size (mm)</label>
+              <input id="rafterCustomText" type="text" value="40 × 60 mm" />
+            </div>
+            <div class="field">
+              <label for="numRafters">No. of Rafters</label>
+              <input id="numRafters" type="number" step="1" min="2" max="10" value="2" />
+            </div>
+            <div class="field">
+              <label for="stockLenFt">GI Pipe Stock (ft)</label>
+              <input id="stockLenFt" type="number" step="1" min="10" max="40" value="20" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Purlin Pipe -->
+        <div class="pipe-row">
+          <div class="pipe-row-head">
+            <span>Purlin Pipe</span>
+            <span class="pipe-badge pur">Default 40×40 mm</span>
+          </div>
+          <div class="field-grid">
+            <div class="field">
+              <label for="purlinSize">Size (mm)</label>
+              <select id="purlinSize">
+                <option value="40x40" selected>40 × 40 mm</option>
+                <option value="40x60">40 × 60 mm</option>
+                <option value="50x50">50 × 50 mm</option>
+                <option value="30x30">30 × 30 mm</option>
+                <option value="25x50">25 × 50 mm</option>
+                <option value="40x80">40 × 80 mm</option>
+                <option value="custom">Custom...</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="numPurlins">Total Purlins (Nos.)</label>
+              <input id="numPurlins" type="number" step="1" min="2" max="12" value="4" />
+            </div>
+            <div class="field full" id="purlinCustomWrap" style="display:none;">
+              <label for="purlinCustomText">Custom Purlin Size (mm)</label>
+              <input id="purlinCustomText" type="text" value="40 × 40 mm" />
+            </div>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- RIGHT OUTPUT DASHBOARD -->
+    <section class="outputs-col">
+      <!-- Smart Alerts -->
+      <div id="alertBox" class="alert-box"></div>
+
+      <!-- KPI Summary Cards -->
+      <div class="kpi-grid">
+        <div class="kpi front">
+          <div class="k-lbl">Front Leg (Tall) — Each</div>
+          <div class="k-val" id="kpiFront">--</div>
+          <div class="k-sub" id="kpiFrontSub">--</div>
+          <div class="k-extra" id="kpiFrontCut">Long: -- | Short: --</div>
+        </div>
+        <div class="kpi back">
+          <div class="k-lbl">Back Leg (Short) — Each</div>
+          <div class="k-val" id="kpiBack">--</div>
+          <div class="k-sub" id="kpiBackSub">--</div>
+          <div class="k-extra" id="kpiBackCut">Long: -- | Short: --</div>
+        </div>
+        <div class="kpi purlin">
+          <div class="k-lbl">Purlin Length — Each</div>
+          <div class="k-val" id="kpiPurlin">--</div>
+          <div class="k-sub" id="kpiPurlinSub">--</div>
+          <div class="k-extra" id="kpiPurlinExtra">4 Purlins × -- = -- ft</div>
+        </div>
+        <div class="kpi rafter">
+          <div class="k-lbl">Rafter Length — Each</div>
+          <div class="k-val" id="kpiRafter">--</div>
+          <div class="k-sub" id="kpiRafterSub">--</div>
+          <div class="k-extra" id="kpiRafterExtra">P1–P4: -- | End: --</div>
+        </div>
+      </div>
+
+      <!-- Complete Workshop Pipe Cutting List -->
+      <section class="card">
+        <div class="card-title">
+          <h2>Complete Pipe Cutting List (Workshop Ready)</h2>
+          <span id="cutListMeta">--</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Pipe / Part</th>
+                <th>Size (mm)</th>
+                <th class="num">Qty</th>
+                <th class="num">Center / Cut Len (in)</th>
+                <th class="num">Feet / mm</th>
+                <th class="num">Long–Short Tip (in)</th>
+                <th class="num">Cut Angle &amp; Marking</th>
+              </tr>
+            </thead>
+            <tbody id="cutTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="detail-pills" id="geometryPills"></div>
+
+        <div class="stock-grid" id="stockGrid"></div>
+      </section>
+
+      <!-- Live Interactive Diagrams -->
+      <section class="card">
+        <div class="card-title">
+          <h2>Live 2D / 3D Structure Drawings</h2>
+          <div class="tab-bar">
+            <button class="tab-btn active" data-tab="side">Side Elevation (2D)</button>
+            <button class="tab-btn" data-tab="plan">Top / Plan View (2D)</button>
+            <button class="tab-btn" data-tab="cut">Leg Cut Detail (12°)</button>
+            <button class="tab-btn" data-tab="iso">3D Isometric View</button>
+          </div>
+        </div>
+        <div class="diagram-stage">
+          <div class="diagram-pane active" data-pane="side">
+            <svg id="svgSide" viewBox="0 0 920 430" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+          <div class="diagram-pane" data-pane="plan">
+            <svg id="svgPlan" viewBox="0 0 920 430" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+          <div class="diagram-pane" data-pane="cut">
+            <svg id="svgCut" viewBox="0 0 920 360" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+          <div class="diagram-pane" data-pane="iso">
+            <svg id="svgIso" viewBox="0 0 920 430" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- Purlin Welding Positions Table -->
+      <section class="card">
+        <div class="card-title">
+          <h2>Purlin Welding Marks Along Rafter (14 ft)</h2>
+          <span>Measured from Lower End of Rafter</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Purlin</th>
+                <th class="num">Position from Rafter Low End (in)</th>
+                <th class="num">Position (ft)</th>
+                <th class="num">Position (mm)</th>
+                <th class="num">Gap from Previous Purlin</th>
+                <th>Supports</th>
+              </tr>
+            </thead>
+            <tbody id="purlinMarkBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
