@@ -244,13 +244,23 @@ select:focus {
 
 .segmented {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 4px;
   background: var(--bg);
   padding: 4px;
   border-radius: 9px;
   border: 1px solid var(--border-light);
 }
+
+input[readonly].calculated-input {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: #b91c1c;
+  font-weight: 900;
+}
+
+.kpi.angle::before { background: var(--danger); }
+.kpi.angle .k-val { color: var(--danger); }
 
 .seg-btn {
   border: none;
@@ -347,12 +357,17 @@ select:focus {
 /* KPI Row */
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 1180px) {
+  .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 820px) {
   .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .kpi.angle { grid-column: 1 / -1; }
 }
 
 .kpi {

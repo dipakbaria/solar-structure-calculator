@@ -2,14 +2,18 @@
   "use strict";
 
   const NS = "http://www.w3.org/2000/svg";
-  const STORAGE_KEY = "solar_structure_app_v2";
+  const STORAGE_KEY = "solar_structure_app_v3";
 
   const DEFAULTS = {
     legDist: 120,
     legDistUnit: "in",
-    legMode: "back", // "back" or "front"
+    legMode: "back", // "back", "front", or "angle"
     knownLegVal: 24,
     knownLegUnit: "in",
+    frontLegVal: 49.51,
+    frontLegUnit: "in",
+    backLegVal: 24,
+    backLegUnit: "in",
     tiltAngle: 12,
     numLegs: 4,
     totalPanels: 6,
@@ -55,6 +59,10 @@
     const ft = Math.floor(Math.max(0, inch) / 12);
     const rem = Math.max(0, inch) - ft * 12;
     return `${ft}' ${rem.toFixed(1)}"`;
+  }
+  function fmtDeg(deg) {
+    const fixed = deg.toFixed(2);
+    return fixed.endsWith(".00") ? `${deg.toFixed(0)}°` : `${fixed}°`;
   }
 
   function svgEl(tag, attrs = {}, parent = null) {
@@ -163,6 +171,10 @@
     $("legDistUnit").value = state.legDistUnit;
     $("knownLegVal").value = state.knownLegVal;
     $("knownLegUnit").value = state.knownLegUnit;
+    $("frontLegVal").value = state.frontLegVal;
+    $("frontLegUnit").value = state.frontLegUnit;
+    $("backLegVal").value = state.backLegVal;
+    $("backLegUnit").value = state.backLegUnit;
     $("tiltAngle").value = state.tiltAngle;
     $("numLegs").value = state.numLegs;
     $("totalPanelsInput").value = state.totalPanels;
@@ -192,7 +204,14 @@
     $("purlinCustomWrap").style.display = state.purlinSize === "custom" ? "flex" : "none";
 
     document.querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === state.legMode));
+    const isAngleMode = state.legMode === "angle";
+    $("singleLegWrap").style.display = isAngleMode ? "none" : "flex";
+    $("bothLegsWrap").style.display = isAngleMode ? "flex" : "none";
     $("knownLegLabel").textContent = state.legMode === "back" ? "Back Leg (Short) Height" : "Front Leg (Tall) Height";
+    const tiltInput = $("tiltAngle");
+    tiltInput.readOnly = isAngleMode;
+    tiltInput.classList.toggle("calculated-input", isAngleMode);
+    $("tiltAngleLabel").textContent = isAngleMode ? "Calculated Tilt Angle (°)" : "Tilt Angle (°)";
   }
 
   function saveState() {
@@ -211,19 +230,37 @@
 
   function calculate() {
     const D = Math.max(0.1, toInches(state.legDist, state.legDistUnit));
-    const knownH = Math.max(0.1, toInches(state.knownLegVal, state.knownLegUnit));
-    const angleDeg = Math.min(45, Math.max(1, parseFloat(state.tiltAngle) || 12));
-    const rad = angleDeg * Math.PI / 180;
-    const sinT = Math.sin(rad), cosT = Math.cos(rad), tanT = Math.tan(rad);
+    const isAngleMode = state.legMode === "angle";
+    let backH, frontH, dH, angleDeg, rad, sinT, cosT, tanT, rawDiff = 0, frontShorterThanBack = false;
 
-    const dH = D * tanT;
-    let backH, frontH;
-    if (state.legMode === "back") {
-      backH = knownH;
-      frontH = knownH + dH;
+    if (isAngleMode) {
+      frontH = Math.max(0, toInches(state.frontLegVal, state.frontLegUnit));
+      backH = Math.max(0, toInches(state.backLegVal, state.backLegUnit));
+      rawDiff = frontH - backH;
+      frontShorterThanBack = rawDiff < 0;
+      dH = Math.abs(rawDiff);
+      rad = Math.atan2(dH, D);
+      angleDeg = rad * 180 / Math.PI;
+      sinT = Math.sin(rad);
+      cosT = Math.cos(rad);
+      tanT = Math.tan(rad);
+      // Show live calculated angle in the readonly Tilt Angle field
+      $("tiltAngle").value = angleDeg.toFixed(2);
     } else {
-      frontH = knownH;
-      backH = knownH - dH;
+      const knownH = Math.max(0.1, toInches(state.knownLegVal, state.knownLegUnit));
+      angleDeg = Math.min(60, Math.max(0, parseFloat(state.tiltAngle) || 0));
+      rad = angleDeg * Math.PI / 180;
+      sinT = Math.sin(rad);
+      cosT = Math.cos(rad);
+      tanT = Math.tan(rad);
+      dH = D * tanT;
+      if (state.legMode === "back") {
+        backH = knownH;
+        frontH = knownH + dH;
+      } else {
+        frontH = knownH;
+        backH = knownH - dH;
+      }
     }
 
     const legSlopeSpan = D / cosT;
@@ -304,6 +341,12 @@
 
     // Warnings / Checks
     const alerts = [];
+    if (isAngleMode && frontShorterThanBack) {
+      alerts.push({ type: "warn", msg: `Front Leg (${frontH.toFixed(2)}") is shorter than Back Leg (${backH.toFixed(2)}"). Showing slope magnitude ${fmtDeg(angleDeg)} (ΔH = ${dH.toFixed(2)}").` });
+    }
+    if (isAngleMode && dH < 0.01) {
+      alerts.push({ type: "warn", msg: `Front Leg and Back Leg are equal (${frontH.toFixed(2)}") — structure is flat (0° tilt).` });
+    }
     if (backH <= 0) {
       alerts.push({ type: "err", msg: `Back (Short) Leg height is ${backH.toFixed(2)}" (≤ 0). Increase Front Leg height or reduce Distance D (${D.toFixed(1)}").` });
     } else if (backH < 8) {
@@ -319,7 +362,12 @@
       alerts.push({ type: "warn", msg: `Leg-to-leg slope span (${legSlopeSpan.toFixed(1)}") exceeds Rafter length (${rafterLen.toFixed(1)}"). Reduce Distance D (max recommended ≈ ${(rafterHorizSpan * 0.96).toFixed(1)}").` });
     }
     if (alerts.length === 0) {
-      alerts.push({ type: "ok", msg: `Design valid ✓ — Rafter fits P1–P${purlinPositionsPanel.length} cleanly with ${rafterOverhangPastPurlin.toFixed(2)}" overhang on each end. Both ${legDim.label} legs cut at ${angleDeg}° miter.` });
+      alerts.push({
+        type: "ok",
+        msg: isAngleMode
+          ? `Calculated Tilt Angle = ${fmtDeg(angleDeg)} ✓ (from Front ${frontH.toFixed(2)}" − Back ${backH.toFixed(2)}" = ${dH.toFixed(2)}" over D = ${D.toFixed(1)}"). Both ${legDim.label} legs cut at ${fmtDeg(angleDeg)} miter.`
+          : `Design valid ✓ — Rafter fits P1–P${purlinPositionsPanel.length} cleanly with ${rafterOverhangPastPurlin.toFixed(2)}" overhang on each end. Both ${legDim.label} legs cut at ${fmtDeg(angleDeg)} miter.`
+      });
     }
 
     // Group stock pipe buying estimate by pipe size
@@ -340,6 +388,7 @@
     });
 
     lastResult = {
+      isAngleMode, frontShorterThanBack,
       D, backH, frontH, dH, angleDeg, rad, sinT, cosT, tanT,
       legSlopeSpan, numLegs, frontLegQty, backLegQty,
       panelsPerRow, numRows, totalPanels, gridSlots, emptySlots, panelW, panelL, panelGap, purlinExt, rowGap, purlinGap,
@@ -371,6 +420,11 @@
     alertBox.innerHTML = r.alerts.map(a => `<div>• ${a.msg}</div>`).join("");
 
     // KPI Cards
+    $("kpiAngleLbl").textContent = r.isAngleMode ? "Calculated Tilt Angle ★" : "Tilt Angle (Slope)";
+    $("kpiAngle").textContent = fmtDeg(r.angleDeg);
+    $("kpiAngleSub").textContent = `Front ${fmtDeg(r.acuteDeg)} / Back ${fmtDeg(r.obtuseDeg)}`;
+    $("kpiAngleExtra").textContent = `ΔH: ${fmtIn(r.dH)} • Drop: ${r.dropMm.toFixed(1)} mm`;
+
     $("kpiFront").textContent = fmtIn(r.frontH);
     $("kpiFrontSub").textContent = `${fmtFtIn(r.frontH)} • ${Math.round(inToMm(r.frontH))} mm`;
     $("kpiFrontCut").textContent = `Long: ${fmtIn(r.frontLong)} | Short: ${fmtIn(r.frontShort)}`;
@@ -388,17 +442,17 @@
     $("kpiRafterExtra").textContent = `P1–P${r.purlinPositionsPanel.length}: ${r.outerPurlinSpan.toFixed(1)}" | End: ${r.rafterOverhangPastPurlin.toFixed(2)}"`;
 
     // Cutting List Table
-    $("cutListMeta").textContent = `ΔH = ${r.dH.toFixed(2)}" • ${r.angleDeg}° Slope • ${r.totalPanels} Panels`;
+    $("cutListMeta").textContent = `ΔH = ${r.dH.toFixed(2)}" • ${fmtDeg(r.angleDeg)} Slope • ${r.totalPanels} Panels`;
     const rows = [
       {
         tag: "front", name: "Front Leg (Tall)", size: r.legDim.label, qty: r.frontLegQty,
         center: r.frontH, long: r.frontLong, short: r.frontShort,
-        angle: `Top: ${r.angleDeg}° (${r.acuteDeg}°/${r.obtuseDeg}°) • Drop ${r.dropMm.toFixed(1)} mm (${r.dropIn.toFixed(2)}")<br/>Bottom: 90° flat`
+        angle: `Top: ${fmtDeg(r.angleDeg)} (${fmtDeg(r.acuteDeg)}/${fmtDeg(r.obtuseDeg)}) • Drop ${r.dropMm.toFixed(1)} mm (${r.dropIn.toFixed(2)}")<br/>Bottom: 90° flat`
       },
       {
         tag: "back", name: "Back Leg (Short)", size: r.legDim.label, qty: r.backLegQty,
         center: r.backH, long: r.backLong, short: r.backShort,
-        angle: `Top: ${r.angleDeg}° (${r.acuteDeg}°/${r.obtuseDeg}°) • Drop ${r.dropMm.toFixed(1)} mm (${r.dropIn.toFixed(2)}")<br/>Bottom: 90° flat`
+        angle: `Top: ${fmtDeg(r.angleDeg)} (${fmtDeg(r.acuteDeg)}/${fmtDeg(r.obtuseDeg)}) • Drop ${r.dropMm.toFixed(1)} mm (${r.dropIn.toFixed(2)}")<br/>Bottom: 90° flat`
       },
       {
         tag: "raf", name: "Rafter", size: r.rafterLabel, qty: r.numRafters,
@@ -532,7 +586,7 @@
     svgPill(svg, fx - 64, (by + fy) / 2, 74, 19, `ΔH ${r.dH.toFixed(1)}"`, "#fef2f2", "#dc2626", "#991b1b", 10);
     const arcR = 54;
     svgEl("path", { d: `M ${bx + arcR} ${by} A ${arcR} ${arcR} 0 0 0 ${bx + arcR * r.cosT} ${by - arcR * r.sinT}`, fill: "none", stroke: "#dc2626", "stroke-width": "1.8" }, svg);
-    svgPill(svg, bx + 78, by + 13, 38, 18, `${r.angleDeg}°`, "#fef2f2", "#dc2626", "#b91c1c", 10);
+    svgPill(svg, bx + 78, by + 13, 46, 18, fmtDeg(r.angleDeg), "#fef2f2", "#dc2626", "#b91c1c", 10);
 
     // Rafter (14 ft default!)
     const rS0 = r.rafterStartS, rS1 = r.rafterStartS + r.rafterLen;
@@ -707,9 +761,9 @@
       svgTxt(xL - 70, (yTopL + yTopR) / 2 + 9, `(${r.dropIn.toFixed(2)}")`, { fill: "#b91c1c", "font-size": "9", "font-weight": "700", "text-anchor": "middle" }, svg);
 
       // Angles
-      svgPill(svg, xR + 28, yTopL - 2, 42, 20, `${r.angleDeg}°`, "#fef2f2", "#dc2626", "#b91c1c", 11);
-      svgTxt(xL + 10, yTopL + 22, `${r.obtuseDeg}°`, { fill: "#0f172a", "font-size": "11.5", "font-weight": "900" }, svg);
-      svgPill(svg, xR - 22, yTopL + 16, 36, 17, `${r.acuteDeg}°`, "#eff6ff", "#1d4ed8", "#1e3a8a", 10);
+      svgPill(svg, xR + 30, yTopL - 2, 48, 20, fmtDeg(r.angleDeg), "#fef2f2", "#dc2626", "#b91c1c", 10.5);
+      svgTxt(xL + 8, yTopL + 22, fmtDeg(r.obtuseDeg), { fill: "#0f172a", "font-size": "10.5", "font-weight": "900" }, svg);
+      svgPill(svg, xR - 26, yTopL + 16, 44, 17, fmtDeg(r.acuteDeg), "#eff6ff", "#1d4ed8", "#1e3a8a", 9.5);
 
       // Bottom 90° flat base
       svgEl("line", { x1: xL - 20, y1: yBot, x2: xR + 20, y2: yBot, stroke: "#0f172a", "stroke-width": "2.6" }, svg);
@@ -732,7 +786,7 @@
     drawLegCut(245, `BACK LEG (SHORT) × ${r.backLegQty}`, r.backH, r.backLong, r.backShort, "#475569", "#f1f5f9");
     drawLegCut(690, `FRONT LEG (TALL) × ${r.frontLegQty}`, r.frontH, r.frontLong, r.frontShort, "#1d4ed8", "#eff6ff");
     svgEl("line", { x1: 460, y1: 22, x2: 460, y2: 332, stroke: "#cbd5e1", "stroke-width": "1.2", "stroke-dasharray": "5 4" }, svg);
-    svgTxt(460, 348, `Pipe: ${r.legDim.label} • Both cuts parallel: Front (Long) = ${r.acuteDeg}°, Back (Short) = ${r.obtuseDeg}°, Saw Setting = ${r.angleDeg}°`, {
+    svgTxt(460, 348, `Pipe: ${r.legDim.label} • Both cuts parallel: Front (Long) = ${fmtDeg(r.acuteDeg)}, Back (Short) = ${fmtDeg(r.obtuseDeg)}, Saw Setting = ${fmtDeg(r.angleDeg)}`, {
       fill: "#475569", "font-size": "11", "font-weight": "700", "text-anchor": "middle"
     }, svg);
   }
@@ -837,8 +891,8 @@
     const r = lastResult;
     const lines = [
       ["Part", "Pipe Size (mm)", "Qty", "Center/Cut Len (in)", "Cut Len (ft)", "Cut Len (mm)", "Long Tip (in)", "Short Tip (in)", "Cut Angle & Notes"],
-      ["Front Leg (Tall)", r.legDim.label, r.frontLegQty, r.frontH.toFixed(2), inToFt(r.frontH).toFixed(2), Math.round(inToMm(r.frontH)), r.frontLong.toFixed(2), r.frontShort.toFixed(2), `Top ${r.angleDeg} deg (${r.acuteDeg}/${r.obtuseDeg}) Drop ${r.dropMm.toFixed(1)}mm | Base 90 deg`],
-      ["Back Leg (Short)", r.legDim.label, r.backLegQty, r.backH.toFixed(2), inToFt(r.backH).toFixed(2), Math.round(inToMm(r.backH)), r.backLong.toFixed(2), r.backShort.toFixed(2), `Top ${r.angleDeg} deg (${r.acuteDeg}/${r.obtuseDeg}) Drop ${r.dropMm.toFixed(1)}mm | Base 90 deg`],
+      ["Front Leg (Tall)", r.legDim.label, r.frontLegQty, r.frontH.toFixed(2), inToFt(r.frontH).toFixed(2), Math.round(inToMm(r.frontH)), r.frontLong.toFixed(2), r.frontShort.toFixed(2), `Top ${fmtDeg(r.angleDeg)} (${fmtDeg(r.acuteDeg)}/${fmtDeg(r.obtuseDeg)}) Drop ${r.dropMm.toFixed(1)}mm | Base 90 deg`],
+      ["Back Leg (Short)", r.legDim.label, r.backLegQty, r.backH.toFixed(2), inToFt(r.backH).toFixed(2), Math.round(inToMm(r.backH)), r.backLong.toFixed(2), r.backShort.toFixed(2), `Top ${fmtDeg(r.angleDeg)} (${fmtDeg(r.acuteDeg)}/${fmtDeg(r.obtuseDeg)}) Drop ${r.dropMm.toFixed(1)}mm | Base 90 deg`],
       ["Rafter", r.rafterLabel, r.numRafters, r.rafterLen.toFixed(2), inToFt(r.rafterLen).toFixed(2), Math.round(inToMm(r.rafterLen)), "", "", "90 deg square both ends"],
       [`Purlin (P1-P${r.numPurlins})`, r.purlinLabel, r.numPurlins, r.purlinLen.toFixed(2), inToFt(r.purlinLen).toFixed(2), Math.round(inToMm(r.purlinLen)), "", "", `90 deg square | ${r.panelsPerRow}x${r.panelW}" + ${r.panelGap}" gap + ${r.purlinExt}" each end`]
     ];
@@ -860,7 +914,7 @@
   // Event Binding
   function bindEvents() {
     const readIds = [
-      "legDist", "legDistUnit", "knownLegVal", "knownLegUnit", "tiltAngle", "numLegs",
+      "legDist", "legDistUnit", "knownLegVal", "knownLegUnit", "frontLegVal", "frontLegUnit", "backLegVal", "backLegUnit", "tiltAngle", "numLegs",
       "totalPanelsInput", "panelsPerRow", "numRows", "panelW", "panelL", "panelGap", "purlinExt", "rowGap", "purlinGap",
       "legSize", "legSlopeFace", "legCustomW", "legCustomD",
       "rafterSize", "rafterLen", "rafterLenUnit", "rafterCustomText", "numRafters", "stockLenFt",
@@ -903,16 +957,25 @@
       });
     });
 
-    // Known leg toggle (Back vs Front)
+    // Calculation mode toggle (Back -> Front, Front -> Back, Both -> Angle)
+    const fromInches = (valIn, unit) => {
+      if (unit === "ft") return +(valIn / 12).toFixed(2);
+      if (unit === "mm") return Math.round(valIn * 25.4);
+      return +valIn.toFixed(2);
+    };
     document.querySelectorAll(".seg-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         const newMode = btn.dataset.mode;
         if (newMode !== state.legMode && lastResult) {
-          // Keep current physical height when switching!
-          const curValIn = newMode === "back" ? lastResult.backH : lastResult.frontH;
-          if (state.knownLegUnit === "ft") state.knownLegVal = +(curValIn / 12).toFixed(2);
-          else if (state.knownLegUnit === "mm") state.knownLegVal = Math.round(curValIn * 25.4);
-          else state.knownLegVal = +curValIn.toFixed(2);
+          // Keep current physical geometry seamlessly when switching modes!
+          state.tiltAngle = +lastResult.angleDeg.toFixed(2);
+          if (newMode === "angle") {
+            state.frontLegVal = fromInches(lastResult.frontH, state.frontLegUnit);
+            state.backLegVal = fromInches(lastResult.backH, state.backLegUnit);
+          } else {
+            const curValIn = newMode === "back" ? lastResult.backH : lastResult.frontH;
+            state.knownLegVal = fromInches(curValIn, state.knownLegUnit);
+          }
         }
         state.legMode = newMode;
         syncInputsFromState();

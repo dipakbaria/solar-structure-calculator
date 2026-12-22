@@ -12,7 +12,7 @@
     <div class="header-inner">
       <div class="brand">
         <h1>Solar Structure Cutting Calculator</h1>
-        <p>12° GI Pipe Structure • Legs (40×60 mm) • Rafter (14 ft, 40×60 mm) • Purlin (40×40 mm) • Workshop Cut List</p>
+        <p>GI Pipe Structure • Legs (40×60 mm) • Rafter (14 ft, 40×60 mm) • Purlin (40×40 mm) • Angle &amp; Cut List</p>
       </div>
       <div class="header-actions">
         <button class="btn" id="btnCsv">Export CSV</button>
@@ -47,17 +47,19 @@
           </div>
 
           <div class="field full">
-            <label>Which Leg Height Do You Know?</label>
-            <div class="segmented">
-              <button type="button" class="seg-btn active" data-mode="back">Back Leg (Short)</button>
-              <button type="button" class="seg-btn" data-mode="front">Front Leg (Tall)</button>
+            <label>Calculation Mode (Kya Pata Hai?)</label>
+            <div class="segmented" role="group" aria-label="Calculation Mode">
+              <button type="button" class="seg-btn active" data-mode="back">Back → Front</button>
+              <button type="button" class="seg-btn" data-mode="front">Front → Back</button>
+              <button type="button" class="seg-btn" data-mode="angle">Both → Angle</button>
             </div>
           </div>
 
-          <div class="field full">
+          <!-- Single Known Leg Input (Back or Front mode) -->
+          <div class="field full" id="singleLegWrap">
             <label id="knownLegLabel" for="knownLegVal">Back Leg (Short) Height</label>
             <div class="input-row">
-              <input id="knownLegVal" type="number" step="0.1" min="1" value="24" />
+              <input id="knownLegVal" type="number" step="0.1" min="0.1" value="24" />
               <select id="knownLegUnit" class="unit-select">
                 <option value="in" selected>inch</option>
                 <option value="ft">feet</option>
@@ -67,9 +69,38 @@
             <div class="hint">Measured vertically from floor/baseplate to rafter centerline.</div>
           </div>
 
+          <!-- Both Legs Inputs (Angle Calculator mode) -->
+          <div class="field full" id="bothLegsWrap" style="display:none;">
+            <div class="field-grid">
+              <div class="field full">
+                <label for="frontLegVal">Front Leg (Tall) Height</label>
+                <div class="input-row">
+                  <input id="frontLegVal" type="number" step="0.1" min="0.1" value="49.51" />
+                  <select id="frontLegUnit" class="unit-select">
+                    <option value="in" selected>inch</option>
+                    <option value="ft">feet</option>
+                    <option value="mm">mm</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field full">
+                <label for="backLegVal">Back Leg (Short) Height</label>
+                <div class="input-row">
+                  <input id="backLegVal" type="number" step="0.1" min="0.1" value="24" />
+                  <select id="backLegUnit" class="unit-select">
+                    <option value="in" selected>inch</option>
+                    <option value="ft">feet</option>
+                    <option value="mm">mm</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div class="hint">Dono leg ki height daalo — tilt angle aur cutting angle auto-calculate ho jayega.</div>
+          </div>
+
           <div class="field">
-            <label for="tiltAngle">Tilt Angle (°)</label>
-            <input id="tiltAngle" type="number" step="0.5" min="1" max="45" value="12" />
+            <label id="tiltAngleLabel" for="tiltAngle">Tilt Angle (°)</label>
+            <input id="tiltAngle" type="number" step="0.1" min="0" max="60" value="12" />
           </div>
 
           <div class="field">
@@ -260,6 +291,12 @@
 
       <!-- KPI Summary Cards -->
       <div class="kpi-grid">
+        <div class="kpi angle">
+          <div class="k-lbl" id="kpiAngleLbl">Tilt Angle (Slope)</div>
+          <div class="k-val" id="kpiAngle">--</div>
+          <div class="k-sub" id="kpiAngleSub">--</div>
+          <div class="k-extra" id="kpiAngleExtra">Drop: --</div>
+        </div>
         <div class="kpi front">
           <div class="k-lbl">Front Leg (Tall) — Each</div>
           <div class="k-val" id="kpiFront">--</div>
@@ -321,7 +358,7 @@
           <div class="tab-bar">
             <button class="tab-btn active" data-tab="side">Side Elevation (2D)</button>
             <button class="tab-btn" data-tab="plan">Top / Plan View (2D)</button>
-            <button class="tab-btn" data-tab="cut">Leg Cut Detail (12°)</button>
+            <button class="tab-btn" data-tab="cut">Leg Cut Detail</button>
             <button class="tab-btn" data-tab="iso">3D Isometric View</button>
           </div>
         </div>

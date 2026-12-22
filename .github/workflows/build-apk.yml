@@ -43,32 +43,35 @@ jobs:
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Prepare APK file
-        run: cp app/build/outputs/apk/debug/app-debug.apk SolarStructureCalculator-v1.0.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk SolarStructureCalculator-v1.1.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: SolarStructureCalculator-APK
-          path: SolarStructureCalculator-v1.0.apk
+          path: SolarStructureCalculator-v1.1.apk
           retention-days: 90
 
       - name: Publish GitHub Release with APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0
-          name: Solar Structure Calculator v1.0 (Android APK)
+          tag_name: v1.1
+          name: Solar Structure Calculator v1.1 (Android APK)
           body: |
-            ## Solar Structure Cutting Calculator — Android App (v1.0)
-            Download **`SolarStructureCalculator-v1.0.apk`** below and install directly on your Android phone (Android 7.0+).
+            ## Solar Structure Cutting Calculator — Android App (v1.1)
+            Download **`SolarStructureCalculator-v1.1.apk`** below and install directly on your Android phone (Android 7.0+).
+
+            ### What's New in v1.1
+            - **NEW: `Both → Angle` Calculator Mode!** Enter both **Front Leg (Tall)** and **Back Leg (Short)** heights + distance `D` to automatically calculate the exact **Tilt Angle (`θ°`)**, miter cut angles (`78°`/`102°`), and marking drop (`mm` & `in`).
+            - New prominent **Tilt Angle** KPI card displaying slope angle, `ΔH`, `78°`/`102°` cut angles, and marking drop live.
+            - All 4 live diagrams, Cut Sheet, Print/PDF, and CSV export auto-update from the calculated angle.
 
             ### Features
             - **100% Offline** — works directly at the workshop / rooftop site with no internet
             - **Direct Panel Count + Rows + Columns + Legs** (no kW presets)
-            - **Two-Way Leg Calculator** (enter Front OR Back leg height in `inch` / `feet` / `mm`)
-            - **12° Miter Cut Angles & Marking Drop** (`40×60 mm` RHS default, editable)
+            - **Three-Way Leg Calculator** (`Back → Front`, `Front → Back`, `Both → Angle`) in `inch` / `feet` / `mm`
             - **14 ft Rafter** & **`40×40 mm` Purlin** auto-calculation with `20 ft` GI pipe stock count
-            - **Live 2D Side Elevation, Plan View, Leg Cut Detail & 3D Isometric View**
             - **Native Android Print / PDF Cut Sheet & CSV Share**
-          files: SolarStructureCalculator-v1.0.apk
+          files: SolarStructureCalculator-v1.1.apk
           draft: false
           prerelease: false
